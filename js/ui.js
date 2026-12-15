@@ -1,7 +1,7 @@
 // 画面の描画（DOM操作）。文言は messages.js の t() で組み立て、入力由来の文字列は textContent でだけ表示する
 
 import { t } from './messages.js';
-import { MIN_LETTERS } from './analysis.js';
+import { MIN_LETTERS, polybiusDigits } from './analysis.js';
 import { lettersOnly } from './cipher-core.js';
 import { drawFrequencyChart, drawPeriodChart, drawKasiskiChart } from './visualization.js';
 import { KEY_IC_THRESHOLD } from './keylength.js';
@@ -49,15 +49,20 @@ function trialKeyText(trial) {
 }
 
 // 全文をクリップボードへ送る。使えない環境（file://・権限なし）では全文を表示して選択し、手でコピーできるようにする
+let copyRequest = 0;
 async function copyText(text, shownNode, status) {
+  const request = ++copyRequest;
+  status.textContent = '';
   try {
     if (!navigator.clipboard || !window.isSecureContext) throw new Error('clipboard unavailable');
     await navigator.clipboard.writeText(text);
+    if (request !== copyRequest) return;
     status.textContent = t('trial.copied', { count: text.length });
   } catch (e) {
+    if (request !== copyRequest) return;
     shownNode.textContent = text;
-    const more = shownNode.parentElement.querySelector('.trial-more');
-    if (more) more.classList.add('hidden');
+    const more = shownNode.nextElementSibling?.nextElementSibling;
+    if (more?.classList.contains('trial-more')) more.classList.add('hidden');
     const range = document.createRange();
     range.selectNodeContents(shownNode);
     const selection = window.getSelection();
@@ -109,7 +114,9 @@ function noteText(note) {
 
 // 入力欄の下の文字数
 export function updateInputCount(text) {
-  $('inputCount').textContent = t('input.count', { letters: lettersOnly(text).length, min: MIN_LETTERS });
+  const digits = polybiusDigits(text);
+  $('inputCount').textContent = digits ? t('input.pairs', { pairs: digits.length / 2 })
+    : t('input.count', { letters: lettersOnly(text).length, min: MIN_LETTERS });
 }
 
 // 解析できない理由（errors）と、続けたうえでのお知らせ（notes）
@@ -132,6 +139,11 @@ export function showInputMessages(errors, notes) {
 }
 
 export function setStale(stale) {
+  copyRequest++;
+  $('trialSection').querySelectorAll('.copy-btn').forEach((btn) => { btn.disabled = stale; });
+  $('trialSection').querySelectorAll('.copy-status').forEach((status) => { status.textContent = ''; });
+  $('toolLinks').querySelectorAll('.tool-pass, .pass-note').forEach((node) => node.classList.toggle('hidden', stale));
+  if (stale) $('srStatus').textContent = '';
   const note = $('staleNote');
   note.textContent = stale ? t('note.stale') : '';
   note.classList.toggle('hidden', !stale);
@@ -375,6 +387,9 @@ export function setDetailsOpen(open) {
 }
 
 export function clearResult() {
+  $('srStatus').textContent = '';
+  $('toolLinks').replaceChildren();
+  $('trialSection').replaceChildren();
   $('mainResult').classList.add('hidden');
   document.querySelectorAll('.toggle-section').forEach((s) => s.classList.add('hidden'));
   setDetailsOpen(false);
