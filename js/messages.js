@@ -71,6 +71,7 @@ const JA = {
   'desc.polybius': '各文字を5×5の表の行と列の数字（1〜5）の組に置き換える暗号です。',
 
   'input.count': '英字{letters}字（判定には{min}字以上が必要）',
+  'input.pairs': '数字{pairs}組（ポリュビオス暗号として解析）',
   'error.empty': '暗号文を入力してください。',
   'error.tooLong': '入力が長すぎます（{length}文字）。{max}文字までにしてください。',
   'error.tooFewLetters': '英字が{letters}字しかありません。判定には{min}字以上が必要です。',
@@ -337,6 +338,7 @@ const EN = {
   'desc.polybius': 'Each letter is replaced by the row and column numbers (1-5) of a 5×5 table.',
 
   'input.count': '{letters} letters (at least {min} are needed)',
+  'input.pairs': '{pairs} digit pairs (analyzed as a Polybius square cipher)',
   'error.empty': 'Please enter a ciphertext.',
   'error.tooLong': 'The input is too long ({length} characters). Please keep it within {max} characters.',
   'error.tooFewLetters': 'There are only {letters} letters. At least {min} letters are needed.',

@@ -1,9 +1,60 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
+import { polybiusDigits } from '../js/analysis.js';
 
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const js = (f) => fs.readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
+
+function uiContext() {
+  const requests = [];
+  const nodes = {};
+  const button = {};
+  const status = {};
+  const get = id => nodes[id] ??= {
+    classList: { toggle() {} },
+    querySelectorAll: sel => sel === '.copy-btn' ? [button] : sel === '.copy-status' ? [status] : []
+  };
+  const context = {
+    document: { getElementById: get }, window: { isSecureContext: true },
+    navigator: { clipboard: { writeText: () => new Promise((resolve, reject) => requests.push({ resolve, reject })) } },
+    t: (key, params) => params?.pairs ?? key, polybiusDigits
+  };
+  vm.runInNewContext(js('ui.js').replace(/^import .*;$/gm, '').replace(/^export /gm, ''), context);
+  return { context, get, button, status, requests };
+}
+
+test('判定後の再編集は旧コピーと判定の読み上げを解除し、元の入力に戻せばコピーできる', async () => {
+  const { context, get, button, status, requests } = uiContext();
+  const pending = context.copyText('old', {}, status);
+  get('srStatus').textContent = 'old';
+  context.setStale(true);
+  requests[0].reject();
+  await pending;
+  assert.equal(status.textContent, '');
+  assert.equal(get('srStatus').textContent, '');
+  assert.equal(button.disabled, true);
+  context.setStale(false);
+  assert.equal(button.disabled, false);
+});
+
+test('連打して最初のコピーが遅れて失敗しても、最新の成功を表示する', async () => {
+  const { context, status, requests } = uiContext();
+  const first = context.copyText('one', {}, status);
+  const second = context.copyText('two', {}, status);
+  requests[1].resolve();
+  await second;
+  requests[0].reject();
+  await first;
+  assert.equal(status.textContent, 'trial.copied');
+});
+
+test('ポリュビオス暗号は英字0字でなく数字の組数を示す', () => {
+  const { context, get } = uiContext();
+  context.updateInputCount('１２ '.repeat(25));
+  assert.equal(get('inputCount').textContent, 25);
+});
 
 test('CSP: インラインのスクリプト・スタイルを許さず、外部への送信先を持たない', () => {
   const m = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/);

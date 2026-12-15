@@ -14,11 +14,11 @@ let lastOpener = null;
 let lastResult = null;
 let lastInput = { errors: [], notes: [] };
 
-// ボタンの有効・無効（空なら解析もクリアもできない）
+// 空白だけなら解析せず、クリアだけを許可する
 function updateButtonStates() {
-  const hasText = $('cipherText').value.trim().length > 0;
-  $('btnAnalyze').disabled = !hasText;
-  $('btnClear').disabled = !hasText;
+  const text = $('cipherText').value;
+  $('btnAnalyze').disabled = !text.trim();
+  $('btnClear').disabled = !text;
 }
 
 function onInput() {
@@ -28,7 +28,15 @@ function onInput() {
   // 入力中は「解析できない理由」だけを消し、お知らせは解析のときに出す
   lastInput = { errors: [], notes: [] };
   showInputMessages([], []);
-  if (analyzedText !== null) setStale(text !== analyzedText);
+  if (analyzedText === null) return;
+  if (!text.trim()) {
+    analyzedText = null;
+    lastResult = null;
+    clearResult();
+    return;
+  }
+  setStale(text !== analyzedText);
+  if (text === analyzedText) announce(lastResult);
 }
 
 function announce(result) {
@@ -68,8 +76,9 @@ function applyLanguage(lang) {
   const detailsOpen = $('toggleDetails').getAttribute('aria-expanded') === 'true';
   if (lastResult) {
     renderResult(lastResult);
-    announce(lastResult);
-    setStale($('cipherText').value !== analyzedText);
+    const stale = $('cipherText').value !== analyzedText;
+    setStale(stale);
+    if (!stale) announce(lastResult);
   }
   setDetailsOpen(detailsOpen);
   if (!$('helpModal').classList.contains('hidden')) renderHelp();
@@ -174,9 +183,6 @@ function init() {
   $('btnAnalyze').addEventListener('click', performAnalysis);
   $('btnClear').addEventListener('click', () => {
     textarea.value = '';
-    analyzedText = null;
-    lastResult = null;
-    clearResult();
     onInput();
     textarea.focus();
   });
